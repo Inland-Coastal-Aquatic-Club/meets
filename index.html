@@ -203,7 +203,7 @@ Promise.all([sheet('Meets'), sheet('Logos').catch(() => null)]).then(([a, b]) =>
   const logos = Object.fromEntries(b ? rows(b).map(r => [r['Club'], url(r['Logo link'])]) : []);
   meets = rows(a).map(r => {
     const start = day(r['Starts']), by = day(r['Sign up by']), end = day(r['Ends']) || start;
-    if (!start || !r['Meet'] || r['Needs review'] === true || start < seasonStart) return null;
+    if (!start || !r['Meet'] || start < seasonStart) return null;
     const results = url(r['Results link']), past = end < today;
     return { start, end, by, results, past, name: r['Meet'], place: r['Location'] || 'TBD', info: url(r['Meet info link']),
       open: !!by && by >= today && !results && !past, signup: url(r['Sign up link']) || EVENTS, logo: logos[r['Logo']],

@@ -5,7 +5,7 @@ The Meets page shown on [icacswim.com](https://www.icacswim.com/page/meets). It 
 - **Sign up by**: shows the deadline and a Sign up button through that date, then hides both.
 - **Results link**: moves the meet to the Results tab. A meet also moves there the day after it ends.
 - **Logo**: add a club to the sheet's Logos tab first.
-- **Needs review**: a checked row stays off the page. The "ICAC Meets sync" Apps Script checks SE Motion every hour, adds newly posted meets this way, and fills in blank deadlines with the Tuesday of the week before the meet.
+- **New meets**: add the meet to the sheet. Once a coach posts it in SE Motion, the "ICAC Meets sync" Apps Script (hourly) fills in Sign up by, from SE Motion's registration deadline, and Sign up link. It never adds rows or changes a cell someone typed in.
 - Results show the current season (from September 1). Older results link to icacswim.com.
 
 Links straight to a view: `#teal-black`, `#age-group`, `#seniors`, `#results`, `#results-teal-black`, and so on.
