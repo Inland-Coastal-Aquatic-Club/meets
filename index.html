@@ -13,7 +13,7 @@ main{max-width:1000px;margin:0 auto}
 h1{color:#008080;font-size:24px;margin:0 0 12px}
 button{font-family:inherit;cursor:pointer}
 .tabs{display:flex;gap:8px}
-.tabs button{padding:10px 18px;border:0;border-radius:6px;background:#eee;color:#222;font-weight:bold;font-size:15px}
+.tabs button,.tabs a{padding:10px 18px;border:0;border-radius:6px;background:#eee;color:#222;font:bold 15px/1.2 Arial,Helvetica,sans-serif;text-decoration:none}
 .tabs button[aria-pressed=true]{background:#000;color:#fff}
 .filters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
 .filters button{padding:8px 11px;border-radius:18px;border:1px solid #999;background:#fff;color:#222;font-size:14px}
@@ -61,6 +61,13 @@ const MONTHS = ['January','February','March','April','May','June','July','August
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const embedded = window.self !== window.top;
 if (embedded) document.documentElement.classList.add('embed');
+// On icacswim.com, Upcoming and Results are two pages, each with its own frame height.
+// ?upcoming=/page/... and ?results=/page/... in the frame address override these.
+const query = new URLSearchParams(location.search);
+const page = (k, usual) => /^\/page\/[\w\/-]+$/.test(query.get(k) || '') ? query.get(k) : usual;
+const PAGES = { upcoming: page('upcoming', '/page/meets'), results: page('results', '/page/results/meet-results') };
+const keep = { save(g) { try { sessionStorage.setItem('group', g); } catch (e) {} },
+  take() { try { const g = sessionStorage.getItem('group'); sessionStorage.removeItem('group'); return g || ''; } catch (e) { return ''; } } };
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -135,6 +142,15 @@ function row(m) {
 
 function draw() {
   toggle($('tabs'), [['upcoming', 'Upcoming'], ['results', 'Results']], view, k => go(k, group));
+  if (embedded) [...$('tabs').children].forEach((b, i) => {
+    const k = ['upcoming', 'results'][i];
+    if (k === view) return;
+    const a = el('a', '', b.textContent);
+    a.href = SITE + PAGES[k];
+    a.target = '_top';
+    a.onclick = () => keep.save(group);
+    b.replaceWith(a);
+  });
   toggle($('filters'), [['', 'All'], ...GROUPS], group, k => go(view, k));
   $('old').hidden = view !== 'results';
   if (!meets) return;
@@ -159,7 +175,7 @@ function fit(total) {
   root.style.overflow = 'hidden';
   if (!tall()) return;
   const p = el('p', 'more');
-  p.append(link(`See all ${total} meets`, location.href.split('#')[0] + hashFor(view, group)));
+  p.append(link(`See all ${total} meets`, location.origin + location.pathname + hashFor(view, group)));
   box.append(p);
   while (tall() && box.querySelectorAll('.meet').length > 1) {
     p.previousElementSibling.remove();
@@ -172,6 +188,7 @@ $('title').textContent = `${seasonYear}-${String(seasonYear + 1).slice(2)} Meets
 $('old').append('Earlier results: ');
 PAST.forEach((y, i) => $('old').append(i ? ' • ' : '', link(y, `${SITE}/page/results/${y}-meet-results`)));
 readHash();
+if (embedded && !group) { const kept = keep.take(); if (GROUPS.some(g => g[0] === kept)) group = kept; }
 draw();
 addEventListener('hashchange', () => { readHash(); draw(); });
 let width = innerWidth;

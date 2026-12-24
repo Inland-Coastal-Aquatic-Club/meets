@@ -9,4 +9,6 @@ The Meets page shown on [icacswim.com](https://www.icacswim.com/page/meets). It 
 
 Links straight to a view: `#teal-black`, `#age-group`, `#seniors`, `#results`, `#results-teal-black`, and so on.
 
+On icacswim.com the page sits in a frame, which can't grow by itself. Upcoming and Results are separate pages, each with a frame tall enough for the full season. The Results page uses this address with `#results` at the end. If a list ever outgrows its frame, a "See all" link appears; raise the frame height in that page's stylesheet.
+
 The sheet must stay shared as "Anyone with the link: Viewer".
