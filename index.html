@@ -130,7 +130,7 @@ function pageLink(text, k) {
 function row(m) {
   const r = el('div', 'meet'), d = el('div', 'date', MONTHS[m.start.getMonth()].slice(0, 3));
   const same = m.end.getMonth() === m.start.getMonth();
-  d.append(el('b', '', m.end > m.start ? m.start.getDate() + '-' + (same ? '' : m.end.getMonth() + 1 + '/') + m.end.getDate() : m.start.getDate()));
+  d.append(el('b', '', m.end > m.start ? m.start.getDate() + (/^One day:/.test(m.place) ? ' or ' : '-') + (same ? '' : m.end.getMonth() + 1 + '/') + m.end.getDate() : m.start.getDate()));
   const lg = el('div', 'logo');
   if (m.logo) { const i = el('img'); i.src = m.logo; i.alt = ''; lg.append(i); }
   const body = el('div', 'body'), text = el('div', 'text'), links = el('div', 'links');
