@@ -61,12 +61,13 @@ const MONTHS = ['January','February','March','April','May','June','July','August
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const embedded = window.self !== window.top;
 if (embedded) document.documentElement.classList.add('embed');
-// On icacswim.com, the Meets page has both tabs and shows the latest results. The Meet Results
-// page (#results) lists them all in a taller frame, and its Upcoming button goes back to Meets.
-// ?upcoming=/page/... and ?results=/page/... in the frame address override these.
+// On icacswim.com, the Meets page has both tabs and shows as many meets as fit. Two taller pages
+// list them all: Meet Results (#results) and all upcoming meets (#all). They link to each other's pages.
+// ?upcoming=/page/..., ?results=/page/... and ?all=/page/... in the frame address override these.
 const query = new URLSearchParams(location.search);
 const page = (k, usual) => /^\/page\/[\w\/-]+$/.test(query.get(k) || '') ? query.get(k) : usual;
-const PAGES = { upcoming: page('upcoming', '/page/meets'), results: page('results', '/page/results/meet-results') };
+const PAGES = { upcoming: page('upcoming', '/page/meets'), results: page('results', '/page/results/meet-results'),
+  all: page('all', '/page/meets/all-upcoming-meets') };
 const keep = { save(g) { try { sessionStorage.setItem('group', g); } catch (e) {} },
   take() { try { const g = sessionStorage.getItem('group'); sessionStorage.removeItem('group'); return g || ''; } catch (e) { return ''; } } };
 
@@ -86,7 +87,7 @@ const now = new Date();
 const today = window.TEST_TODAY || new Date(now.getFullYear(), now.getMonth(), now.getDate());
 const seasonYear = today.getFullYear() - (today.getMonth() < 8 ? 1 : 0);
 const seasonStart = new Date(seasonYear, 8, 1);
-const fullResults = embedded && location.hash.startsWith('#results');
+const full = !embedded ? '' : location.hash.startsWith('#results') ? 'results' : location.hash === '#all' ? 'upcoming' : '';
 let meets = null, view = 'upcoming', group = '';
 
 function sheet(name) {
@@ -150,7 +151,8 @@ function row(m) {
 
 function draw() {
   toggle($('tabs'), [['upcoming', 'Upcoming'], ['results', 'Results']], view, k => go(k, group));
-  if (fullResults) $('tabs').firstChild.replaceWith(pageLink('Upcoming', 'upcoming'));
+  if (full === 'results') $('tabs').firstChild.replaceWith(pageLink('Upcoming', 'upcoming'));
+  if (full === 'upcoming') $('tabs').lastChild.replaceWith(pageLink('Results', 'results'));
   toggle($('filters'), [['', 'All'], ...GROUPS], group, k => go(view, k));
   $('old').hidden = view !== 'results';
   if (!meets) return;
@@ -172,11 +174,12 @@ function draw() {
 function fit(total) {
   const root = document.documentElement, box = $('list');
   const tall = () => Math.ceil(document.querySelector('main').getBoundingClientRect().bottom + scrollY) > innerHeight;
-  const toResults = view === 'results' && !fullResults;
+  const toResults = view === 'results' && !full;
   root.style.overflow = 'hidden';
   if (!total || (!tall() && !toResults)) return;
   const p = el('p', 'more');
   p.append(toResults ? pageLink(total === 1 ? 'See the full results page' : `See all ${total} results`, 'results')
+    : !full ? pageLink(`See all ${total} upcoming meets`, 'all')
     : link(`See all ${total} meets`, location.origin + location.pathname + hashFor(view, group)));
   box.append(p);
   while (tall() && box.querySelectorAll('.meet').length > 1) {
