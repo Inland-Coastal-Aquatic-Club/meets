@@ -68,8 +68,9 @@ const GROUPS = [['teal-black', 'Teal/Black'], ['age-group', 'Age Group'], ['seni
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 // What each entry in the sheet's Type column means.
-const TYPES = { 'Developmental': 'for newer swimmers; faster swimmers may not be eligible', 'Open': 'no qualifying time for most events',
-  'Last Chance': 'for swimmers still working toward a championship time', 'Championship': 'qualifying times required' };
+const TYPES = { 'Developmental': 'for newer swimmers; may have maximum times', 'Open': 'no qualifying time for most events',
+  'Last Chance': 'for swimmers chasing a championship time', 'Qualifying': 'minimum times required',
+  'Championship': 'season-ending or regional; qualifying times required' };
 const embedded = window.self !== window.top;
 if (embedded) document.documentElement.classList.add('embed');
 // On icacswim.com, the Meets page has both tabs and shows as many meets as fit. Two taller pages
