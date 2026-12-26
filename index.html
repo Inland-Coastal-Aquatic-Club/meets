@@ -35,6 +35,11 @@ h2{font-size:17px;color:#008080;margin:20px 0 6px;padding:0 0 6px;border-bottom:
 .groups span{display:inline-block;font-size:12px;padding:2px 7px;border-radius:10px;margin-right:4px;background:#e3e3e3}
 .groups .teal-black{background:#0b5f60;color:#fff}
 .groups .age-group{background:#cfe9e8;color:#064}
+.groups span{margin-top:3px}
+.groups .type,.groups .extra{background:#fff;border:1px solid #888;padding:1px 6px;color:#333}
+.groups .championship{background:#ffe9b0;border-color:#c89211;color:#4d3500}
+.groups .travel{background:#e8eefb;border-color:#5673b8;color:#213a75}
+.key{font-size:13px;line-height:1.5;color:#555;margin:14px 0 0}
 .links{display:flex;gap:8px;align-items:center}
 .links a{padding:9px 14px;border-radius:6px;border:1px solid #008080;color:#008080;font-size:14px;font-weight:bold;text-decoration:none;white-space:nowrap}
 .links a.main{background:#008080;color:#fff}
@@ -49,6 +54,7 @@ h2{font-size:17px;color:#008080;margin:20px 0 6px;padding:0 0 6px;border-bottom:
 <div class="filters" id="filters"></div>
 <p class="old" id="old" hidden></p>
 <div id="list"><p class="msg">Loading meets…</p></div>
+<p class="key" id="key" hidden></p>
 </main>
 <script>
 // Meets come from the "ICAC Meets" Google Sheet. Edit the sheet, not this file.
@@ -59,6 +65,9 @@ const PAST = [2026, 2025, 2024, 2023];
 const GROUPS = [['teal-black', 'Teal/Black'], ['age-group', 'Age Group'], ['seniors', 'Seniors']];
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+// What each entry in the sheet's Type column means.
+const TYPES = { 'Developmental': 'for newer swimmers; faster swimmers may not be eligible', 'Open': 'no qualifying time for most events',
+  'Last Chance': 'for swimmers still working toward a championship time', 'Championship': 'qualifying times required' };
 const embedded = window.self !== window.top;
 if (embedded) document.documentElement.classList.add('embed');
 // On icacswim.com, the Meets page has both tabs and shows as many meets as fit. Two taller pages
@@ -138,6 +147,11 @@ function row(m) {
   if (m.open) text.append(el('div', 'by', `Sign up by ${DAYS[m.by.getDay()]}, ${MONTHS[m.by.getMonth()].slice(0, 3)} ${m.by.getDate()}`));
   const g = el('div', 'groups');
   GROUPS.forEach(([k, label]) => { if (m.groups.includes(k)) g.append(el('span', k, label)); });
+  if (view === 'upcoming') {
+    if (m.type) g.append(el('span', m.type === 'Championship' ? 'type championship' : 'type', m.type));
+    if (m.course) g.append(el('span', 'extra', m.course));
+    if (m.travel) g.append(el('span', 'extra travel', 'Travel'));
+  }
   text.append(g);
   if (m.info) links.append(link('Meet info', m.info));
   if (m.results) links.append(link('Results', m.results, 'main'));
@@ -167,6 +181,9 @@ function draw() {
   }
   if (!out.length) out.push(el('p', 'msg', view === 'results' ? 'No results yet this season.' : 'No upcoming meets posted yet.'));
   $('list').replaceChildren(...out);
+  const used = view === 'upcoming' ? Object.keys(TYPES).filter(t => list.some(m => m.type === t)) : [];
+  $('key').hidden = !used.length;
+  $('key').replaceChildren(...used.flatMap((t, i) => [i ? ' • ' : '', el('b', '', t), ': ' + TYPES[t]]));
   if (embedded) fit(list.length);
 }
 
@@ -207,6 +224,7 @@ Promise.all([sheet('Meets'), sheet('Logos').catch(() => null)]).then(([a, b]) =>
     const results = url(r['Results link']), past = end < today;
     return { start, end, by, results, past, name: r['Meet'], place: r['Location'] || 'TBD', info: url(r['Meet info link']),
       open: !!by && by >= today && !results && !past, signup: url(r['Sign up link']) || EVENTS, logo: logos[r['Logo']],
+      type: String(r['Type'] || '').trim(), course: String(r['Course'] || '').trim(), travel: r['Travel'] === true,
       groups: GROUPS.filter(g => r[g[1]] === true).map(g => g[0]) };
   }).filter(Boolean).sort((x, y) => x.start - y.start || x.end - y.end);
   draw();
