@@ -31,11 +31,13 @@ h2{font-size:17px;color:#008080;margin:20px 0 6px;padding:0 0 6px;border-bottom:
 .name{font-size:16px;font-weight:bold;line-height:1.25}
 .place{font-size:13px;color:#555;margin-top:2px}
 .by{font-size:14px;font-weight:bold;color:#b00020;margin-top:4px}
-.groups{margin-top:5px}
+.groups{margin-top:5px;display:flex;flex-wrap:wrap;overflow:hidden}
+/* The line between the two sets sits at the left edge of each, where it is clipped off at the start of a row. */
+.groups div{margin-left:-7px;padding-left:6px;border-left:1px solid #999;margin-right:10px;margin-top:3px}
 .groups span{display:inline-block;font-size:12px;padding:2px 7px;border-radius:10px;margin-right:4px;background:#e3e3e3}
 .groups .teal-black{background:#0b5f60;color:#fff}
 .groups .age-group{background:#cfe9e8;color:#064}
-.groups span{margin-top:3px}
+.groups span{margin-bottom:2px}
 .groups .type,.groups .extra{background:#fff;border:1px solid #888;padding:1px 6px;color:#333}
 .groups .championship{background:#ffe9b0;border-color:#c89211;color:#4d3500}
 .groups .travel{background:#e8eefb;border-color:#5673b8;color:#213a75}
@@ -145,13 +147,14 @@ function row(m) {
   const body = el('div', 'body'), text = el('div', 'text'), links = el('div', 'links');
   text.append(el('div', 'name', m.name), el('div', 'place', m.place));
   if (m.open) text.append(el('div', 'by', `Sign up by ${DAYS[m.by.getDay()]}, ${MONTHS[m.by.getMonth()].slice(0, 3)} ${m.by.getDate()}`));
-  const g = el('div', 'groups');
-  GROUPS.forEach(([k, label]) => { if (m.groups.includes(k)) g.append(el('span', k, label)); });
+  const g = el('div', 'groups'), who = el('div'), about = el('div');
+  GROUPS.forEach(([k, label]) => { if (m.groups.includes(k)) who.append(el('span', k, label)); });
   if (view === 'upcoming') {
-    if (m.type) g.append(el('span', m.type === 'Championship' ? 'type championship' : 'type', m.type));
-    if (m.course) g.append(el('span', 'extra', m.course));
-    if (m.travel) g.append(el('span', 'extra travel', 'Travel'));
+    if (m.type) about.append(el('span', m.type === 'Championship' ? 'type championship' : 'type', m.type));
+    if (m.course) about.append(el('span', 'extra', m.course));
+    if (m.travel) about.append(el('span', 'extra travel', 'Travel'));
   }
+  g.append(...[who, about].filter(x => x.childElementCount));
   text.append(g);
   if (m.info) links.append(link('Meet info', m.info));
   if (m.results) links.append(link('Results', m.results, 'main'));
