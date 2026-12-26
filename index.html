@@ -18,6 +18,10 @@ button{font-family:inherit;cursor:pointer}
 .filters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
 .filters button{padding:8px 11px;border-radius:18px;border:1px solid #999;background:#fff;color:#222;font-size:14px}
 .filters button[aria-pressed=true]{background:#008080;border-color:#008080;color:#fff}
+.seasons{display:flex;flex-wrap:wrap;gap:4px 18px;margin:14px 0 2px}
+.seasons[hidden]{display:none}
+.seasons button{padding:6px 1px;border:0;border-bottom:3px solid transparent;background:none;color:#006f70;font-size:15px}
+.seasons button[aria-pressed=true]{border-color:#008080;color:#111;font-weight:bold}
 .old,.msg{font-size:14px;margin:10px 0 0}
 .old a,.msg a,.more a{color:#006f70}
 h2{font-size:17px;color:#008080;margin:20px 0 6px;padding:0 0 6px;border-bottom:2px solid #008080}
@@ -53,17 +57,19 @@ h2{font-size:17px;color:#008080;margin:20px 0 6px;padding:0 0 6px;border-bottom:
 <main>
 <h1 id="title">Meets</h1>
 <div class="tabs" id="tabs"></div>
+<div class="seasons" id="seasons" role="group" aria-label="Season" hidden></div>
 <div class="filters" id="filters"></div>
 <p class="old" id="old" hidden></p>
 <div id="list"><p class="msg">Loading meets…</p></div>
 <p class="key" id="key" hidden></p>
 </main>
 <script>
-// Meets come from the "ICAC Meets" Google Sheet. Edit the sheet, not this file.
+// Meets come from the "ICAC Meets" Google Sheet: this season from the Meets tab, earlier ones from the Past Seasons tab.
+// Edit the sheet, not this file.
 const SHEET = '1lKsKu7FX7FzJXJtx7fvuxanZTgNOPt5zkUJz37MlHKc';
 const SITE = 'https://www.icacswim.com';
 const EVENTS = SITE + '/page/calendar#/team-events/upcoming';
-const PAST = [2026, 2025, 2024, 2023];
+const FIRST = 2023; // the first season with results, 2023-24
 const GROUPS = [['teal-black', 'Teal/Black'], ['age-group', 'Age Group'], ['seniors', 'Seniors']];
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -80,8 +86,8 @@ const query = new URLSearchParams(location.search);
 const page = (k, usual) => /^\/page\/[\w\/-]+$/.test(query.get(k) || '') ? query.get(k) : usual;
 const PAGES = { upcoming: page('upcoming', '/page/meets'), results: page('results', '/page/results/meet-results'),
   all: page('all', '/page/meets/all-upcoming-meets') };
-const keep = { save(g) { try { sessionStorage.setItem('group', g); } catch (e) {} },
-  take() { try { const g = sessionStorage.getItem('group'); sessionStorage.removeItem('group'); return g || ''; } catch (e) { return ''; } } };
+const keep = { save(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} },
+  take(k) { try { const v = sessionStorage.getItem(k); sessionStorage.removeItem(k); return v || ''; } catch (e) { return ''; } } };
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -97,18 +103,21 @@ const url = v => { const s = String(v || '').trim(); return /^https?:\/\//i.test
 
 const now = new Date();
 const today = window.TEST_TODAY || new Date(now.getFullYear(), now.getMonth(), now.getDate());
-const seasonYear = today.getFullYear() - (today.getMonth() < 8 ? 1 : 0);
-const seasonStart = new Date(seasonYear, 8, 1);
+const seasonOf = d => d.getFullYear() - (d.getMonth() < 8 ? 1 : 0); // seasons start September 1
+const seasonYear = seasonOf(today);
+const seasonName = y => `${y}-${String(y + 1).slice(2)}`;
+const SEASONS = []; for (let y = seasonYear; y >= FIRST; y--) SEASONS.push(y);
 const full = !embedded ? '' : location.hash.startsWith('#results') ? 'results' : location.hash === '#all' ? 'upcoming' : '';
-let meets = null, view = 'upcoming', group = '';
+let meets = null, view = 'upcoming', group = '', season = seasonYear;
+let past = ''; // the Past Seasons tab: '' not asked for yet, then loading, ready or failed
 
 function sheet(name) {
   return new Promise((ok, no) => {
-    const cb = 'cb_' + name, s = document.createElement('script');
+    const cb = 'cb_' + name.replace(/\W/g, ''), s = document.createElement('script');
     const t = setTimeout(() => no(Error('timeout')), 15000);
     window[cb] = r => { clearTimeout(t); r.status === 'error' ? no(Error('sheet error')) : ok(r.table); };
     s.onerror = () => { clearTimeout(t); no(Error('load error')); };
-    s.src = `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?headers=1&sheet=${name}&tqx=out:json;responseHandler:${cb}`;
+    s.src = `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?headers=1&sheet=${encodeURIComponent(name)}&tqx=out:json;responseHandler:${cb}`;
     document.head.append(s);
   });
 }
@@ -116,12 +125,13 @@ const rows = t => { const h = t.cols.map(c => c.label.trim()); return t.rows.map
 const day = v => { const m = /^Date\((\d+),(\d+),(\d+)/.exec(v || ''); return m ? new Date(+m[1], +m[2], +m[3]) : null; };
 
 function readHash() {
-  const h = location.hash.slice(1);
+  const h = location.hash.slice(1), y = +(/^results-(20\d\d)-\d\d/.exec(h) || [])[1];
   view = h.startsWith('results') ? 'results' : 'upcoming';
   group = (GROUPS.find(g => h.endsWith(g[0])) || [''])[0];
+  season = SEASONS.includes(y) ? y : seasonYear;
 }
-const hashFor = (v, g) => '#' + (v === 'results' ? 'results' + (g ? '-' + g : '') : g || 'upcoming');
-function go(v, g) { view = v; group = g; history.replaceState(null, '', hashFor(v, g)); draw(); }
+const hashFor = (v, g) => '#' + (v === 'results' ? 'results' + (season !== seasonYear ? '-' + seasonName(season) : '') + (g ? '-' + g : '') : g || 'upcoming');
+function go(v, g, y) { view = v; group = g; season = v === 'results' && y || seasonYear; history.replaceState(null, '', hashFor(v, g)); draw(); }
 
 function toggle(box, items, current, pick) {
   box.replaceChildren(...items.map(([k, label]) => {
@@ -133,9 +143,9 @@ function toggle(box, items, current, pick) {
   }));
 }
 
-function pageLink(text, k) {
+function pageLink(text, k, y) {
   const a = link(text, SITE + PAGES[k]);
-  a.addEventListener('click', () => keep.save(group));
+  a.addEventListener('click', () => { keep.save('group', group); if (y) keep.save('season', y); });
   return a;
 }
 
@@ -158,9 +168,9 @@ function row(m) {
   g.append(...[who, about].filter(x => x.childElementCount));
   text.append(g);
   if (m.info) links.append(link('Meet info', m.info));
-  if (m.results) links.append(link('Results', m.results, 'main'));
+  m.results.forEach(([label, href]) => links.append(link(label ? label + ' results' : 'Results', href, 'main')));
   if (m.open) links.append(link('Sign up', m.signup, 'main'));
-  if (m.past && !m.results) links.append(el('i', '', 'Results coming soon'));
+  if (m.past && !m.results.length) { if (today - m.end < 60 * 864e5) links.append(el('i', '', 'Results coming soon')); }
   else if (!links.children.length) links.append(el('i', '', 'Info coming soon'));
   body.append(text, links);
   r.append(d, lg, body);
@@ -168,13 +178,25 @@ function row(m) {
 }
 
 function draw() {
-  toggle($('tabs'), [['upcoming', 'Upcoming'], ['results', 'Results']], view, k => go(k, group));
+  toggle($('tabs'), [['upcoming', 'Upcoming'], ['results', 'Results']], view, k => go(k, group, k === view && season));
   if (full === 'results') $('tabs').firstChild.replaceWith(pageLink('Upcoming', 'upcoming'));
   if (full === 'upcoming') $('tabs').lastChild.replaceWith(pageLink('Results', 'results'));
-  toggle($('filters'), [['', 'All'], ...GROUPS], group, k => go(view, k));
-  $('old').hidden = view !== 'results';
+  toggle($('filters'), [['', 'All'], ...GROUPS], group, k => go(view, k, season));
+  // The full results page switches between seasons. The Meets page links to it.
+  const pick = view === 'results' && (full || !embedded);
+  $('seasons').hidden = !pick;
+  $('old').hidden = view !== 'results' || pick;
+  if (pick) toggle($('seasons'), SEASONS.map(y => [y, seasonName(y)]), season, y => go(view, group, y));
+  $('title').textContent = seasonName(season) + ' Meets';
   if (!meets) return;
-  const list = meets.filter(m => (view === 'results') === (m.past || !!m.results) && (!group || m.groups.includes(group)));
+  if (season !== seasonYear && past !== 'ready') {
+    if (past === 'failed') { $('list').replaceChildren(el('p', 'msg', "Earlier seasons didn't load. Refresh the page to try again.")); return; }
+    $('list').replaceChildren(el('p', 'msg', 'Loading meets…'));
+    $('key').hidden = true;
+    loadPast();
+    return;
+  }
+  const list = meets.filter(m => (view === 'results' ? m.season === season && (m.past || m.results.length) : !m.past && !m.results.length) && (!group || m.groups.includes(group)));
   if (view === 'results') list.reverse();
   const out = [];
   let month = '';
@@ -210,27 +232,40 @@ function fit(total) {
   if (tall()) root.style.overflow = 'auto';
 }
 
-$('title').textContent = `${seasonYear}-${String(seasonYear + 1).slice(2)} Meets`;
-$('old').append('Earlier results: ');
-PAST.forEach((y, i) => $('old').append(i ? ' • ' : '', link(y, `${SITE}/page/results/${y}-meet-results`)));
+$('old').append('Earlier seasons: ');
+SEASONS.slice(1).forEach((y, i) => $('old').append(i ? ' • ' : '', pageLink(seasonName(y), 'results', y)));
 readHash();
-if (embedded && !group) { const kept = keep.take(); if (GROUPS.some(g => g[0] === kept)) group = kept; }
+if (embedded && !group) { const kept = keep.take('group'); if (GROUPS.some(g => g[0] === kept)) group = kept; }
+if (full === 'results') { const kept = +keep.take('season'); if (SEASONS.includes(kept)) season = kept; }
 draw();
 addEventListener('hashchange', () => { readHash(); draw(); });
 let width = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; draw(); } });
 
-Promise.all([sheet('Meets'), sheet('Logos').catch(() => null)]).then(([a, b]) => {
-  const logos = Object.fromEntries(b ? rows(b).map(r => [r['Club'], url(r['Logo link'])]) : []);
-  meets = rows(a).map(r => {
+let logos = {};
+// A results cell holds one link, or several with a label before each: "Friday https://... Saturday https://..."
+const resultLinks = v => { const s = String(v || '').trim(); return s.startsWith('/') ? [['', SITE + s]] : [...s.matchAll(/([^]*?)(https?:\/\/\S+)/gi)].map(m => [m[1].trim(), m[2]]); };
+function readMeets(table) {
+  return rows(table).map(r => {
     const start = day(r['Starts']), by = day(r['Sign up by']), end = day(r['Ends']) || start;
-    if (!start || !r['Meet'] || start < seasonStart) return null;
-    const results = url(r['Results link']), past = end < today;
-    return { start, end, by, results, past, name: r['Meet'], place: r['Location'] || 'TBD', info: url(r['Meet info link']),
-      open: !!by && by >= today && !results && !past, signup: url(r['Sign up link']) || EVENTS, logo: logos[r['Logo']],
+    if (!start || !r['Meet']) return null;
+    const results = resultLinks(r['Results link']), past = end < today;
+    return { start, end, by, results, past, season: seasonOf(start), name: r['Meet'], place: r['Location'] || 'TBD', info: url(r['Meet info link']),
+      open: !!by && by >= today && !results.length && !past, signup: url(r['Sign up link']) || EVENTS, logo: logos[r['Logo']],
       type: String(r['Type'] || '').trim(), course: String(r['Course'] || '').trim(), travel: r['Travel'] === true,
       groups: GROUPS.filter(g => r[g[1]] === true).map(g => g[0]) };
-  }).filter(Boolean).sort((x, y) => x.start - y.start || x.end - y.end);
+  }).filter(Boolean);
+}
+const addMeets = list => { meets = (meets || []).concat(list).sort((x, y) => x.start - y.start || x.end - y.end); };
+function loadPast() {
+  if (past) return;
+  past = 'loading';
+  sheet('Past Seasons').then(t => { addMeets(readMeets(t)); past = 'ready'; }).catch(() => { past = 'failed'; }).then(draw);
+}
+
+Promise.all([sheet('Meets'), sheet('Logos').catch(() => null)]).then(([a, b]) => {
+  logos = Object.fromEntries(b ? rows(b).map(r => [r['Club'], url(r['Logo link'])]) : []);
+  addMeets(readMeets(a));
   draw();
 }).catch(() => {
   const p = el('p', 'msg', "The meet list didn't load. Refresh the page, or see the ");
